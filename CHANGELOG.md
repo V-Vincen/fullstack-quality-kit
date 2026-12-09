@@ -17,6 +17,15 @@
 
 ### 文档
 
+- 融合 `spec-driven-development` 的最小需求验收摘要、`incremental-implementation` 的分步验证、`ci-cd-and-automation` 的项目实际质量门禁、`anti-ui-slop` 的产品任务与界面完成门禁，以及 `doubt-driven-development` 的可选反证检查；未复制其固定外部工具、强制提交、额外规格文件或部署示例。
+- 复核 `other_skills` 的 17 个 Skill：仅上述 5 个通用 Skill 的部分规则进入 `fullstack-review` 体系；Android、微信小程序、Mapbox、Sentry、Skyline、Clerk 和 GraalVM 等专项 Skill 保持独立，不纳入本项目。
+- 同步 `README.md` 和 `docs/usage.md`，明确前端审查对项目设计系统和用户任务的实现检查边界、需求澄清新增字段、增量验证、质量门禁和外部 Skill 的安装边界。
+- 修正 `other_skills` 中小程序 Mock 连接清理、CI 密钥和手动输入传递、CI 回滚参数校验及已移除外部引用；这些独立文件不纳入本项目安装清单。
+- 本轮验证通过：`validate.sh`、53 项生命周期测试、修改范围内 Skill 格式校验、引用检查和 Shell 插值安全检查均通过。
+- 明确变更记录应说明用户可感知的变化和必要的迁移步骤，补充快照与正式版本的验证及标签核对要求。
+- 在 `test-generation` 中补充缺陷修复前后的同用例验证、适用场景下的测试先行和实际测试命令记录。
+- 在 `appsec-review` 中补充变更范围内的威胁分析、默认拒绝、输入与输出处理、出站策略和依赖风险判断。
+- 在 `frontend-review` 的现有分类中补充模态弹窗焦点、状态归属、空态和错误反馈，以及提前更新界面后的失败恢复。
 - 统一主 skill 和各子 skill「边界」与「清单联动」中的 skill 名称、目录和文件名的行内代码样式。
 - 同步 README、历史执行计划、迁移映射、安装说明、使用说明和清单路由说明，移除过期版本、工作流数量及固定路径顺序。
 - 修正 `v0.2.0` 记录中对清单行数和旧 `security-review` 清理行为的笼统描述。
