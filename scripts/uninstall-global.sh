@@ -357,6 +357,7 @@ else
   rm -f -- "$MANIFEST"
 fi
 
+rmdir "$TARGET_SKILLS/rules/development" "$TARGET_SKILLS/rules" 2>/dev/null || true
 remove_source_empty_dirs "$SOURCE_SKILL_ROOT" "$TARGET_SKILLS"
 remove_source_empty_dirs "$SOURCE_CHECKLISTS" "$TARGET_CHECKLISTS"
 if [[ "$has_marker" -eq 1 && "$block_record_seen" -eq 0 ]]; then

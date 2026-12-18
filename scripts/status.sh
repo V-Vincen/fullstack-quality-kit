@@ -302,6 +302,7 @@ echo "源清单：$(count_files "$SOURCE_CHECKLISTS" '*.md') 个"
 echo "项目级安装：$project_root"
 if [[ -d "$project_root" ]]; then
   report_tree "$SOURCE_SKILLS" "$PROJECT_TARGET_SKILLS"
+  report_tree "$REPO_ROOT/rules/development" "$PROJECT_TARGET_SKILLS/fullstack-review/rules/development"
   report_tree "$SOURCE_CHECKLISTS" "$PROJECT_TARGET_CHECKLISTS"
   report_project_manifest_status
 else
@@ -310,5 +311,6 @@ fi
 
 echo "全局安装：$codex_home_path"
 report_tree "$SOURCE_SKILL_ROOT" "$TARGET_SKILLS"
+report_tree "$REPO_ROOT/rules/development" "$TARGET_SKILLS/rules/development"
 report_tree "$SOURCE_CHECKLISTS" "$TARGET_CHECKLISTS"
 report_manifest_status

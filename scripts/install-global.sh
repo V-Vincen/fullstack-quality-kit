@@ -3,8 +3,8 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-SOURCE_SKILLS="$REPO_ROOT/skills"
-SOURCE_SKILL_ROOT="$SOURCE_SKILLS/fullstack-review"
+source "$SCRIPT_DIR/development-rules.sh"
+source "$SCRIPT_DIR/install-transaction.sh"
 SOURCE_CHECKLISTS="$REPO_ROOT/checklists"
 RULE_SOURCE="$REPO_ROOT/rules/global-agents.block.md"
 
@@ -82,7 +82,7 @@ MARKER_START='<!-- fullstack-quality-kit:begin -->'
 MARKER_END='<!-- fullstack-quality-kit:end -->'
 
 require_source() {
-  [[ -d "$SOURCE_SKILL_ROOT" ]] || { echo "失败：缺少 fullstack-review 源 skill 目录。" >&2; exit 1; }
+  [[ -d "$REPO_ROOT/skills/fullstack-review" ]] || { echo "失败：缺少 fullstack-review 源 skill 目录。" >&2; exit 1; }
   [[ -d "$SOURCE_CHECKLISTS" ]] || { echo "失败：缺少源清单目录。" >&2; exit 1; }
   [[ -f "$RULE_SOURCE" ]] || { echo "失败：缺少全局规则片段。" >&2; exit 1; }
 }
@@ -296,6 +296,7 @@ preflight_tree() {
   while IFS= read -r -d '' source_file; do
     relative_path="${source_file#"$source_dir"/}"
     target_file="$target_dir/$relative_path"
+    check_install_path "$target_file"
     if [[ -e "$target_file" ]]; then
       if [[ ! -f "$target_file" ]]; then
         echo "冲突：目标文件已存在且内容不同：$target_file" >&2
@@ -339,7 +340,15 @@ desired_block="$(mktemp)"
 created_files="$(mktemp)"
 legacy_upgrade_manifest=''
 legacy_manifest_upgrade=0
-trap 'rm -f "$desired_block" "$created_files" "$legacy_upgrade_manifest"' EXIT
+stage_dir="$(mktemp -d)"
+trap 'install_status=$?; rm -f "$desired_block" "$created_files" "$legacy_upgrade_manifest"; finish_install "$install_status"' EXIT
+stage_skills "$REPO_ROOT" "$stage_dir/skills"
+SOURCE_SKILL_ROOT="$stage_dir/skills/fullstack-review"
+install_root="$codex_home_path"
+check_install_path "$MANIFEST"
+if [[ "$skip_agents" -eq 0 ]]; then
+  check_install_path "$GLOBAL_AGENTS"
+fi
 printf '%s\n' "$MARKER_START" > "$desired_block"
 cat "$RULE_SOURCE" >> "$desired_block"
 if [[ -s "$RULE_SOURCE" && "$(tail -c 1 "$RULE_SOURCE" 2>/dev/null || true)" != $'\n' ]]; then
@@ -509,12 +518,14 @@ copy_tree() {
         echo "失败：目标文件在预检后发生变化：$target_file" >&2
         exit 1
       fi
+      save_install_file "$target_file"
       cp -p "$source_file" "$target_file"
       printf '%s\t%s\n' "$source_name" "$relative_path" >> "$created_files"
       updated=$((updated + 1))
       continue
     fi
-    mkdir -p "$(dirname "$target_file")"
+    ensure_install_dir "$(dirname "$target_file")"
+    save_install_file "$target_file"
     cp -p "$source_file" "$target_file"
     printf '%s\t%s\n' "$source_name" "$relative_path" >> "$created_files"
     copied=$((copied + 1))
@@ -523,13 +534,18 @@ copy_tree() {
 }
 
 verify_agents_write_precondition
+begin_install "$codex_home_path"
+if [[ "$agents_write_mode" != 'none' ]]; then
+  save_install_file "$GLOBAL_AGENTS"
+fi
 backup_global_agents
 if [[ "$legacy_manifest_upgrade" -eq 1 ]]; then
   mv "$legacy_upgrade_manifest" "$MANIFEST"
   legacy_upgrade_manifest=''
   echo '已将旧版全局安装清单升级为 v2。'
 fi
-mkdir -p "$codex_home_path" "$TARGET_SKILLS" "$TARGET_CHECKLISTS"
+ensure_install_dir "$TARGET_SKILLS"
+ensure_install_dir "$TARGET_CHECKLISTS"
 copy_tree "$SOURCE_SKILL_ROOT" "$TARGET_SKILLS" skills
 copy_tree "$SOURCE_CHECKLISTS" "$TARGET_CHECKLISTS" checklists
 
@@ -585,6 +601,7 @@ prune_stale_files() {
         pruned=$((pruned + 1))
         continue
       elif [[ -f "$managed_path" && "$(file_sha256 "$managed_path")" == "$(printf '%s' "$expected_hash" | tr '[:upper:]' '[:lower:]')" ]]; then
+        save_install_file "$managed_path"
         rm -f -- "$managed_path"
         pruned=$((pruned + 1))
         case "$managed_path" in
@@ -610,6 +627,7 @@ prune_stale_files() {
   fi
 }
 prune_stale_files
+install_complete=1
 
 if [[ "$skip_agents" -eq 1 ]]; then
   echo '已按参数跳过全局规则文件规则区块。'

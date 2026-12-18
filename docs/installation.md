@@ -4,6 +4,10 @@
 
 ## 验证仓库
 
+项目级和全局安装均将 `rules/development/` 复制到宿主的 `skills/fullstack-review/rules/development/`。旧版本按原安装方式重新运行安装脚本，使用 `status.sh` 核对开发规范目录。全局卸载按原安装清单保护用户定制文件。项目级回滚时随主技能一并恢复开发规范。
+
+全局安装默认注册开发前触发规则。仅项目级安装或使用 `--skip-agents` 时，可在开发任务中显式调用主技能，详见[开发前调用](usage.md#开发前调用)。
+
 ### macOS/Linux
 
 ~~~bash
@@ -12,13 +16,22 @@
 
 ## 项目级安装
 
-将 skill 和清单安装到业务项目，不修改业务项目的 AGENTS.md：
+默认仅安装主技能、开发规范和清单。需要项目级开发前联动时，在项目维护者授权后加 `--with-agents`，Codex 使用项目根目录的 `AGENTS.md`，Claude Code 使用 `CLAUDE.md`。
 
 ### macOS/Linux
 
 ~~~bash
 ./scripts/install-project.sh /绝对路径/业务项目
 ~~~
+
+~~~bash
+./scripts/install-project.sh --with-agents /绝对路径/业务项目
+./scripts/install-project.sh --target claude --with-agents /绝对路径/业务项目
+~~~
+
+联动选项只追加一段带 `fullstack-quality-kit:project` 标记的入口。重复执行时核对区块，遇到定制或残缺区块时停止。省略选项会保留已有区块。项目回滚时一并恢复规则文件或移除该区块。
+
+安装前检查目标父目录。安装过程中发生可捕获的写入错误会按相反顺序恢复受影响的文件。强制杀进程或断电后先核对安装目录及清单，确认没有安装进程后再清理残留的 `.fullstack-quality-kit.install.lock` 目录。
 
 项目级安装会在目标清单目录创建 `.fullstack-quality-kit.manifest`。首次安装、内容一致的重复安装以及受管旧版本升级均可直接执行；目标文件被用户修改、来源不明或安装清单格式无效时，脚本会在写入前停止。
 

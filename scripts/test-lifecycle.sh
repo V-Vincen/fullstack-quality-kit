@@ -70,7 +70,8 @@ same_ignoring_trailing_blank() {
 
 installed_matches_source() {
   local home="$1"
-  diff -r "$REPO_ROOT/skills/fullstack-review" "$home/skills/fullstack-review" -x .DS_Store &&
+  diff -r "$REPO_ROOT/skills/fullstack-review" "$home/skills/fullstack-review" -x .DS_Store -x rules &&
+    diff -r "$REPO_ROOT/rules/development" "$home/skills/fullstack-review/rules/development" -x .DS_Store &&
     diff -r "$REPO_ROOT/checklists" "$home/checklists/fullstack-quality-kit" -x .DS_Store -x .fullstack-quality-kit.manifest
 }
 
@@ -128,7 +129,23 @@ git -C "$REPO_ROOT" archive --format=tar v0.2.0 skills checklists | tar -xf - -C
 cp -R "$L20_SOURCE/skills" "$L20_PROJECT/.codex/skills"
 cp -R "$L20_SOURCE/checklists" "$L20_PROJECT/.codex/checklists"
 check "v0.2.0 项目级安装安全升级" "$SCRIPT_DIR/install-project.sh" "$L20_PROJECT"
-check "v0.2.0 升级后与当前源一致" bash -c "diff -r '$REPO_ROOT/skills' '$L20_PROJECT/.codex/skills' -x .DS_Store && diff -r '$REPO_ROOT/checklists' '$L20_PROJECT/.codex/checklists' -x .DS_Store -x .fullstack-quality-kit.manifest"
+project_matches_source() {
+  local target="$1"
+  diff -r "$REPO_ROOT/skills" "$target/skills" -x .DS_Store -x rules &&
+    diff -r "$REPO_ROOT/rules/development" "$target/skills/fullstack-review/rules/development" -x .DS_Store &&
+    diff -r "$REPO_ROOT/checklists" "$target/checklists" -x .DS_Store -x .fullstack-quality-kit.manifest
+}
+check "v0.2.0 升级后与当前源一致" project_matches_source "$L20_PROJECT/.codex"
+check "Claude 项目开发规范与源码一致" project_matches_source "$CP/.claude"
+printf '\n项目定制\n' >> "$CP/.claude/skills/fullstack-review/rules/development/java.md"
+check_rejected "保护项目自定义开发规范" "$SCRIPT_DIR/install-project.sh" --target claude "$CP"
+check_output_contains "状态识别开发规范差异" 'rules/development；缺失 0 个，差异 1 个' "$SCRIPT_DIR/status.sh" --target claude "$CP" "$CH"
+custom_rule="$XH/skills/fullstack-review/rules/development/common.md"
+printf '\n全局定制\n' >> "$custom_rule"
+check_rejected "保护全局自定义开发规范" "$SCRIPT_DIR/install-global.sh" --yes "$XH"
+check_rejected "卸载时报告残留的自定义规范" "$SCRIPT_DIR/uninstall-global.sh" --yes "$XH"
+check "全局定制内容仍存在" grep -qF '全局定制' "$custom_rule"
+check "全局卸载移除未改动规范" test ! -e "$XH/skills/fullstack-review/rules/development/java.md"
 
 LPM="$TMP/legacy-project-modified"
 mkdir -p "$LPM"
@@ -175,6 +192,55 @@ rm -f "$SH/skills/fullstack-review/old-skill/NOTES.md"
 check "卸载后不残留空目录" bash -c "'$SCRIPT_DIR/uninstall-global.sh' --yes --target claude '$SH' && test -z \"\$(find '$SH/skills' '$SH/checklists' -mindepth 1 2>/dev/null)\""
 
 # ---------- 非法参数 ----------
+for host in codex claude; do
+  project="$TMP/link-$host"
+  mkdir "$project"
+  rules_file="$project/AGENTS.md"
+  if [[ "$host" == claude ]]; then
+    rules_file="$project/CLAUDE.md"
+  fi
+  echo '自有规则' > "$rules_file"
+  install_args=("$SCRIPT_DIR/install-project.sh" --with-agents --target "$host" "$project")
+  check "$host 项目联动" "${install_args[@]}"
+  check "$host 保留项目规则" grep -qF '自有规则' "$rules_file"
+  check "$host 引用当前宿主" grep -qF ".$host/skills/fullstack-review/SKILL.md" "$rules_file"
+  cp "$rules_file" "$TMP/original-$host"
+  check "$host 重复安装" "${install_args[@]}"
+  check "$host 项目联动无重复" cmp "$rules_file" "$TMP/original-$host"
+  sed '/首次写入前/d' "$TMP/original-$host" > "$rules_file"
+  check_rejected "$host 拒绝覆盖定制区块" "${install_args[@]}"
+done
+
+# 只对隔离安装进程模拟清单落盘失败，确保之前复制的文件和规则均回滚。
+mkdir "$TMP/fault"
+cat > "$TMP/fault/mv" <<'SH'
+#!/usr/bin/env bash
+case "${!#}" in
+  */.fullstack-quality-kit.manifest) echo failed > "$FAULT_MARKER"; exit 1 ;;
+esac
+exec /bin/mv "$@"
+SH
+chmod +x "$TMP/fault/mv"
+for mode in project global; do
+  target="$TMP/failure-$mode"
+  root="$target"
+  args=("$SCRIPT_DIR/install-$mode.sh" --yes "$target")
+  if [[ "$mode" == project ]]; then
+    root="$target/.codex"
+    args=("$SCRIPT_DIR/install-project.sh" --with-agents "$target")
+  fi
+  mkdir -p "$root/skills/fullstack-review"
+  echo '文件占位' > "$root/skills/fullstack-review/rules"
+  check_rejected "$mode 拒绝父目录冲突" "${args[@]}"
+  check "$mode 冲突发生在复制前" test ! -e "$root/skills/fullstack-review/SKILL.md"
+  rm "$root/skills/fullstack-review/rules"
+  check_rejected "$mode 清单写入失败" env PATH="$TMP/fault:$PATH" FAULT_MARKER="$target/fault" "${args[@]}"
+  check "$mode 确实触发写入失败" test -f "$target/fault"
+  check "$mode 恢复技能目录" test -z "$(find "$root/skills" -type f -print -quit)"
+  check "$mode 恢复规则文件" test ! -e "$target/AGENTS.md"
+  check "$mode 恢复清单目录" test ! -e "$root/checklists"
+done
+
 check_rejected "install-global 拒绝非法 --target" "$SCRIPT_DIR/install-global.sh" --yes --target bogus "$TMP/x"
 check_rejected "install-project 拒绝非法 --target" "$SCRIPT_DIR/install-project.sh" --target bogus "$XP"
 check_rejected "status 拒绝非法 --target" "$SCRIPT_DIR/status.sh" --target bogus "$XP" "$XH"
@@ -182,6 +248,24 @@ check_rejected "uninstall-global 拒绝非法 --target" "$SCRIPT_DIR/uninstall-g
 check_rejected "install-project 拒绝缺失项目目录" "$SCRIPT_DIR/install-project.sh"
 
 # ---------- 验证脚本负向场景 ----------
+VD="$TMP/validate-development"
+mkdir -p "$VD"
+tar --exclude .git -cf - -C "$REPO_ROOT" . | tar -xf - -C "$VD"
+rm "$VD/rules/development/frontend.md"
+check_rejected "拒绝缺失开发规范" "$VD/scripts/validate.sh"
+check_rejected "缺失开发规范阻止安装" "$VD/scripts/install-global.sh" --yes "$TMP/incomplete"
+check "残缺安装未写入" test ! -e "$TMP/incomplete"
+cp "$REPO_ROOT/rules/development/frontend.md" "$VD/rules/development/"
+perl -0pi -e 's{rules/development/java\.md}{rules/development/unknown.md}' "$VD/skills/fullstack-review/SKILL.md"
+check_rejected "拒绝错误的开发规范路由" "$VD/scripts/validate.sh"
+entry="$VD/skills/fullstack-review/SKILL.md"
+perl -pi -e 's{development/frontend.md}{development/java.md}; s{development/unknown.md}{development/frontend.md}' "$entry"
+check_rejected "拒绝 Java 和前端规范互换" "$VD/scripts/validate.sh"
+awk '{ print } /^\| Java 源码/ { print }' "$REPO_ROOT/skills/fullstack-review/SKILL.md" > "$entry"
+check_rejected "拒绝重复开发规范路由" "$VD/scripts/validate.sh"
+sed '/^| Java 源码/d' "$REPO_ROOT/skills/fullstack-review/SKILL.md" > "$entry"
+check_rejected "拒绝遗漏开发规范路由" "$VD/scripts/validate.sh"
+
 VR="$TMP/validate-routing"
 mkdir -p "$VR"
 tar --exclude .git -cf - -C "$REPO_ROOT" . | tar -xf - -C "$VR"

@@ -3,7 +3,8 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-SOURCE_SKILLS="$REPO_ROOT/skills"
+source "$SCRIPT_DIR/development-rules.sh"
+source "$SCRIPT_DIR/install-transaction.sh"
 SOURCE_CHECKLISTS="$REPO_ROOT/checklists"
 LEGACY_MANIFEST_V015="$SCRIPT_DIR/project-legacy-v0.1.5.manifest"
 LEGACY_MANIFEST_V020="$SCRIPT_DIR/project-legacy-v0.2.0.manifest"
@@ -12,14 +13,19 @@ LEGACY_MANIFEST_HEADER_V015='# fullstack-quality-kit legacy project manifest v0.
 LEGACY_MANIFEST_HEADER_V020='# fullstack-quality-kit legacy project manifest v0.2.0'
 
 usage() {
-  echo "用法：$0 [--target codex|claude] <业务项目目录>"
+  echo "用法：$0 [--target codex|claude] [--with-agents] <业务项目目录>"
   echo "默认目标：codex，安装到 <业务项目目录>/.codex/；claude 安装到 <业务项目目录>/.claude/"
 }
 
 target_tool='codex'
+with_agents=0
 PROJECT_ROOT=''
 while [[ "$#" -gt 0 ]]; do
   case "$1" in
+    --with-agents)
+      with_agents=1
+      shift
+      ;;
     --target)
       [[ "$#" -ge 2 ]] || { echo "失败：--target 需要参数 codex 或 claude。" >&2; exit 2; }
       target_tool="$2"
@@ -66,6 +72,7 @@ if [[ ! -d "$PROJECT_ROOT" ]]; then
   exit 1
 fi
 PROJECT_ROOT="$(cd "$PROJECT_ROOT" && pwd -P)"
+install_root="$PROJECT_ROOT"
 
 TARGET_SKILLS="$PROJECT_ROOT/$TARGET_DIR_NAME/skills"
 TARGET_CHECKLISTS="$PROJECT_ROOT/$TARGET_DIR_NAME/checklists"
@@ -205,6 +212,7 @@ preflight_tree() {
   while IFS= read -r -d '' source_file; do
     relative_path="${source_file#"$source_dir"/}"
     target_file="$target_dir/$relative_path"
+    check_install_path "$target_file"
     ensure_target_path_safe "$target_file" || return 1
     if [[ -e "$target_file" ]]; then
       if [[ ! -f "$target_file" ]]; then
@@ -272,12 +280,14 @@ copy_tree() {
           echo "失败：目标文件在预检后发生变化：$target_file" >&2
           exit 1
         fi
+        save_install_file "$target_file"
         cp -p "$source_file" "$target_file"
         updated=$((updated + 1))
       fi
       continue
     fi
-    mkdir -p "$(dirname "$target_file")"
+    ensure_install_dir "$(dirname "$target_file")"
+    save_install_file "$target_file"
     cp -p "$source_file" "$target_file"
     copied=$((copied + 1))
   done < <(find "$source_dir" -type f ! -name '.DS_Store' -print0)
@@ -300,6 +310,7 @@ prune_stale_files() {
         echo "失败：源中已删除的受管文件在预检后发生变化：$target_file" >&2
         exit 1
       fi
+      save_install_file "$target_file"
       rm -f -- "$target_file"
       pruned=$((pruned + 1))
       case "$kind" in
@@ -318,23 +329,78 @@ prune_stale_files() {
   fi
 }
 
+# 可选项目入口只追加一次。已有区块必须逐字匹配，冲突留给项目维护者处理。
+prepare_project_rules() {
+  project_rules_mode=none
+  [[ "$with_agents" -eq 1 ]] || return 0
+  project_rules="$PROJECT_ROOT/AGENTS.md"
+  if [[ "$target_tool" == claude ]]; then
+    project_rules="$PROJECT_ROOT/CLAUDE.md"
+  fi
+  check_install_path "$project_rules"
+  local marker='fullstack-quality-kit:project'
+  {
+    echo "<!-- $marker:begin -->"
+    echo "获准修改代码、配置或脚本时，在首次写入前读取 $TARGET_DIR_NAME/skills/fullstack-review/SKILL.md 的「开发规范」，按领域加载规则。写入后按「清单联动」验证。"
+    echo "<!-- $marker:end -->"
+  } > "$stage_dir/project-block"
+  if [[ ! -f "$project_rules" ]]; then
+    project_rules_mode=create
+  elif grep -qF "$marker" "$project_rules"; then
+    if [[ "$(grep -cF "$marker" "$project_rules")" != 2 ]] ||
+       ! sed -n '/fullstack-quality-kit:project:begin/,/fullstack-quality-kit:project:end/p' "$project_rules" | cmp -s - "$stage_dir/project-block"; then
+      echo "项目联动区块已修改或不完整：$project_rules" >&2
+      exit 1
+    fi
+  else
+    cp -p "$project_rules" "$stage_dir/project-original"
+    project_rules_mode=append
+  fi
+}
+
+write_project_rules() {
+  [[ "$project_rules_mode" != none ]] || return 0
+  if [[ "$project_rules_mode" == append ]]; then
+    cmp -s "$project_rules" "$stage_dir/project-original" || {
+      echo '项目规则在安装期间已变化' >&2
+      exit 1
+    }
+  elif [[ -e "$project_rules" ]]; then
+    echo '项目规则在安装期间已创建' >&2
+    exit 1
+  fi
+  save_install_file "$project_rules"
+  if [[ -s "$project_rules" ]]; then
+    printf '\n\n' >> "$project_rules"
+  fi
+  cat "$stage_dir/project-block" >> "$project_rules"
+}
+
 ensure_target_path_safe "$TARGET_SKILLS"
 ensure_target_path_safe "$TARGET_CHECKLISTS"
+stage_dir="$(mktemp -d)"
+manifest_temp=''
+trap 'finish_install' EXIT
+SOURCE_SKILLS="$stage_dir/skills"
+stage_skills "$REPO_ROOT" "$SOURCE_SKILLS"
+prepare_project_rules
 preflight_tree "$SOURCE_SKILLS" "$TARGET_SKILLS" skills
 preflight_tree "$SOURCE_CHECKLISTS" "$TARGET_CHECKLISTS" checklists
 for index in "${!active_manifests[@]}"; do
   preflight_stale_files "${active_manifests[$index]}" "${active_manifest_headers[$index]}"
 done
 
-mkdir -p "$TARGET_SKILLS" "$TARGET_CHECKLISTS"
+begin_install "$PROJECT_ROOT/$TARGET_DIR_NAME"
+ensure_install_dir "$TARGET_SKILLS"
+ensure_install_dir "$TARGET_CHECKLISTS"
 copy_tree "$SOURCE_SKILLS" "$TARGET_SKILLS" skills
 copy_tree "$SOURCE_CHECKLISTS" "$TARGET_CHECKLISTS" checklists
 for index in "${!active_manifests[@]}"; do
   prune_stale_files "${active_manifests[$index]}" "${active_manifest_headers[$index]}"
 done
 
-manifest_temp="$(mktemp)"
-trap 'rm -f "$manifest_temp"' EXIT
+write_project_rules
+manifest_temp="$stage_dir/manifest"
 printf '%s\n' "$MANIFEST_HEADER" > "$manifest_temp"
 while IFS= read -r source_file; do
   relative_path="${source_file#"$SOURCE_SKILLS"/}"
@@ -347,4 +413,5 @@ done < <(find "$SOURCE_CHECKLISTS" -type f ! -name '.DS_Store' -print | LC_ALL=C
 mv "$manifest_temp" "$MANIFEST"
 manifest_temp=''
 
+install_complete=1
 echo "项目级安装完成：$PROJECT_ROOT"

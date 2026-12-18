@@ -1,6 +1,8 @@
 # fullstack-quality-kit
 
-全栈质量审查、清单和常规测试用例生成工具集。
+全栈开发规范、质量审查和常规测试用例生成工具集。
+
+开发前由 [主技能](skills/fullstack-review/SKILL.md#开发规范) 按变更范围加载[开发规范](rules/development/)。写入后由专业技能分析实际行为，清单核验结果。项目级使用方式见[开发前调用](docs/usage.md#开发前调用)。
 
 ## 当前状态
 
@@ -28,6 +30,8 @@ Spring Boot
 skills/fullstack-review/
 checklists/
 rules/
+├── development/
+└── global-agents.block.md
 scripts/
 docs/
 ├── checklist-routing.md

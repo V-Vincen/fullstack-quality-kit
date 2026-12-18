@@ -14,6 +14,7 @@ LEGACY_PROJECT_MANIFEST_HEADER_V015='# fullstack-quality-kit legacy project mani
 LEGACY_PROJECT_MANIFEST_HEADER_V020='# fullstack-quality-kit legacy project manifest v0.2.0'
 
 error_count=0
+source "$SCRIPT_DIR/development-rules.sh"
 
 fail() {
   echo "失败：$*" >&2
@@ -278,6 +279,7 @@ check_legacy_project_manifest() {
 }
 
 require_file "$REPO_ROOT/AGENTS.md"
+check_development_rules "$REPO_ROOT" || fail '开发规范校验失败'
 require_file "$REPO_ROOT/README.md"
 require_file "$SKILL_ROOT/SKILL.md"
 require_file "$RULES_FILE"

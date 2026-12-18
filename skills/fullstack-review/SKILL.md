@@ -1,11 +1,11 @@
 ---
 name: fullstack-review
-description: Review full-stack applications and generate standard test cases by routing Java, Spring Boot, database engines, data-access implementations, frontend, security, and testing concerns. Use when the user asks for a full-stack code review, quality audit, or test-case generation; do not use for unrelated formatting-only work.
+description: Apply development rules before writing code, configuration or scripts. Review full-stack applications and generate test cases for Java, Spring Boot, databases, data access, frontend and security. Use for implementation, fixes, reviews and test generation.
 ---
 
 # Fullstack Review
 
-对全栈应用进行有证据的代码审查，并在需求、接口或页面行为涉及测试时生成常规测试用例。先识别项目技术栈和受影响范围，再按需读取子 skill；不要默认加载所有领域的规则。
+在编写代码前按技术栈加载开发规范，审查时依据实际证据判断问题，涉及测试时生成常规测试用例。按受影响范围读取子 skill，避免加载无关规则。
 
 ## 工作模式
 
@@ -25,6 +25,27 @@ fullstack-review 始终是唯一主入口。开始任务时，先遵循宿主全
 - 工作流完成后必须回到本主流程，继续选择专业子 skill 和触发实际相关的总清单、领域子清单。
 - 命中触发条件但工作流文件缺失时，必须报告缺失文件，并使用本主 skill 的已有默认流程继续处理。
 - 普通且范围明确的代码审查不读取无关工作流；例如明确的 Java 审查仍只按实际范围读取 `backend/java-review/SKILL.md` 和必要清单。
+
+## 开发规范
+
+获准编写或修改代码、配置、脚本时，首次写入前读取 `rules/development/common.md`，再按实际文件和行为组合下表各项。新增领域时补读。纯讨论和无关文档任务跳过。只读审查按需引用对应规范核对项目约定，保持只读。
+
+安装后表中路径相对于当前主技能目录。维护源码时相对于工具包仓库根目录。同一次任务使用同一来源，缺失时报告具体路径和未覆盖项，按宿主与项目已有规则完成可验证部分。
+
+| 触发条件 | 规范 |
+|---|---|
+| Java 源码及 Java 项目自定义 YAML | `rules/development/java.md` |
+| Java Web 控制器、Spring Boot 配置、Bean、事务或消息 | `rules/development/springboot.md` |
+| HTML、CSS、JS、TS、Vue、React 及组件状态 | `rules/development/frontend.md` |
+| Mapper、Repository、ORM、JDBC 或查询构造 | `rules/development/data-access.md` |
+| SQL、表结构、索引、并发写入或迁移 | `rules/development/database.md` |
+| 身份、权限、外部输入、敏感信息、外部调用或安全配置 | `rules/development/security.md` |
+
+例如修改带租户校验的 Java Spring Boot 控制器时，读取通用、Java、Spring Boot 和安全规范。涉及 Mapper 或 SQL 时再补读数据访问或数据库规范。
+
+创建、修改或审查项目自有文件时，按需使用宿主已安装的专项技能。JS、JSX、MJS、CJS、TS、TSX 和 Vue 注释使用 `code-comments`，TypeScript 公开接口或文档生成加用 `typescript-docs`，Vue 单文件组件和组合式函数加用 `vue`，Java 和对应 YAML 使用 `java-docs`。缺少专项技能时使用内置规范并说明缺项。遵循更具体的项目约定，避免因技能示例扩大修改范围。
+
+完成写入后按「清单联动」验收，交付时列出实际读取的规范及验证结果。
 
 ## 路由规则
 

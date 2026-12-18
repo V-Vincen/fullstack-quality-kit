@@ -25,7 +25,7 @@
 
 ## 案例一：项目级安装和调用
 
-项目级安装适合先在一个业务项目中试用。它只修改业务项目的 `.codex/skills/` 和 `.codex/checklists/`，不修改业务项目的 `AGENTS.md`，也不影响其他项目。
+项目级安装默认只修改业务项目的 `.codex/skills/` 和 `.codex/checklists/`。使用 [`--with-agents`](installation.md#项目级安装) 可为该项目追加开发前联动入口。
 
 ### macOS/Linux
 
@@ -202,6 +202,17 @@ $fullstack-review
 ~~~
 
 不需要手动调用清单，也不建议把所有领域 skill 一次性全部加载。主 skill 会按实际范围组合 Java、Spring Boot、数据库、数据访问、前端、安全和测试检查。
+
+## 开发前调用
+
+在 Codex 中可以这样发起任务。Claude Code 中将开头替换为 `/fullstack-review`。
+
+~~~text
+$fullstack-review 修改订单查询接口，按当前用户的租户限制结果。
+写入前读取适用开发规范，完成后验证跨租户拒绝路径。
+~~~
+
+主技能根据实际技术栈选择规范。以 Java Spring Boot 接口为例，先读通用、Java、Spring Boot 和安全规范，修改 Mapper 或 SQL 时再补充相关领域。纯讨论跳过开发流程，只读审查可按需引用规范。专项技能缺失时沿用内置规则并报告缺项。
 
 ## 工作流调用
 

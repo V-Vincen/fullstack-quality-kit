@@ -12,7 +12,7 @@ description: Review Spring Boot applications for dependency injection, web APIs,
 ### 1. Bean、依赖注入与生命周期
 
 - Bean 作用域、初始化顺序、条件装配、循环依赖和代理行为是否符合预期。
-- 构造器注入、接口边界和配置绑定是否清晰；避免通过字段注入隐藏必需依赖。
+- 追踪依赖创建和配置绑定顺序，核实是否存在循环依赖或代理绕过。
 - `@Async`、`@Scheduled`、事务代理和其他基于代理的注解是否在有效代理边界内使用。
 - 启动失败、关闭流程、线程池和连接池释放是否可观察且可恢复。
 
