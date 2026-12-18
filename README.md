@@ -82,5 +82,5 @@ docs/
 - 暂不支持 Windows，PowerShell 和批处理入口已移除。
 - `--target claude` 已在隔离的临时目录中验证安装、状态和卸载，尚未在真实的 `~/.claude` 上安装，也未验证 Claude Code 对嵌套子 skill 的加载行为。
 - 已使用临时多技术栈示例项目完成 7 类路由验证和 7 条常规测试用例生成。
-- 外部 `other_skills` 中 5 个通用 Skill 的部分规则已融合并标记为“待确认是否已无用”；它们仍保留独立用途，未被本项目安装脚本纳入或删除。
+- 5 个通用 Skill 的相关规则已融入 `fullstack-review`，原目录已从 `other_skills` 删除。使用这些规则无需单独安装来源 Skill。
 - 采用 Apache License 2.0，详见 [LICENSE](LICENSE)。
